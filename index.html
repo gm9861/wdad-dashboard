@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WDAD 实时监控看板</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0e17; color: #e6edf3; min-height: 100vh; }
+        
+        .header {
+            background: linear-gradient(135deg, #1a1f35 0%, #0d1421 100%);
+            padding: 24px 30px;
+            border-bottom: 1px solid #1e2a3a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 24px; color: #58a6ff; font-weight: 600; }
+        .header h1 span { color: #8b949e; font-weight: 400; }
+        .update-time { color: #6e7681; font-size: 13px; }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: #161b22;
+            border: 1px solid #21262d;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #21262d;
+        }
+        .card-header .icon { font-size: 18px; }
+        .card-header h2 { font-size: 13px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .price-display {
+            text-align: center;
+            padding: 10px 0;
+        }
+        .price-display .price {
+            font-size: 42px;
+            font-weight: 700;
+            color: #58a6ff;
+        }
+        .price-display .change {
+            font-size: 18px;
+            margin-top: 6px;
+        }
+        .positive { color: #3fb950; }
+        .negative { color: #f85149; }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .stat-item {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 12px;
+        }
+        .stat-item .label { font-size: 11px; color: #6e7681; text-transform: uppercase; margin-bottom: 4px; }
+        .stat-item .value { font-size: 16px; font-weight: 600; }
+        .stat-item .value.small { font-size: 13px; }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #21262d;
+        }
+        .stat-row:last-child { border-bottom: none; }
+        .stat-row .label { color: #8b949e; font-size: 13px; }
+        .stat-row .value { font-weight: 600; font-size: 14px; }
+        
+        .flow-bar {
+            display: flex;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 12px 0;
+            background: #21262d;
+        }
+        .flow-bar .buy { background: #3fb950; }
+        .flow-bar .sell { background: #f85149; }
+        
+        .flow-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px;
+            background: #0d1117;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+        .flow-item { flex: 1; text-align: center; }
+        .flow-label { font-size: 12px; color: #8b949e; margin-bottom: 6px; }
+        .flow-value { font-size: 20px; font-weight: 700; }
+        .flow-divider { font-size: 24px; color: #484f58; }
+        .flow-net {
+            text-align: center;
+            font-size: 24px;
+            font-weight: 700;
+            padding: 14px;
+            background: #0d1117;
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+        
+        .sentiment-box {
+            text-align: center;
+            padding: 20px;
+            background: #0d1117;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        .sentiment-box .emoji { font-size: 36px; margin-bottom: 8px; }
+        .sentiment-box .text { font-size: 20px; font-weight: 600; }
+        .sentiment-box .detail { font-size: 12px; color: #8b949e; margin-top: 6px; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 10px 8px; color: #6e7681; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid #21262d; }
+        td { padding: 10px 8px; font-size: 13px; border-bottom: 1px solid #21262d; }
+        tr:last-child td { border-bottom: none; }
+        .red { color: #f85149; }
+        .green { color: #3fb950; }
+        
+        .addr { font-family: monospace; color: #8b949e; font-size: 12px; }
+        
+        .col-span-2 { grid-column: span 2; }
+        
+        .x-tweet {
+            background: #0d1117;
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 8px;
+        }
+        .x-content {
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 10px;
+            color: #e6edf3;
+        }
+        .x-stats {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+        .x-stats span { margin-right: 8px; }
+        
+        .x-tweets-list {
+            margin-top: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            border-top: 1px solid #21262d;
+            padding-top: 10px;
+        }
+        .x-tweet-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #21262d;
+            font-size: 12px;
+        }
+        .x-tweet-item:last-child { border-bottom: none; }
+        .x-tweet-item .content { margin-bottom: 4px; line-height: 1.4; }
+        .x-tweet-item .meta { color: #6e7681; font-size: 11px; }
+        
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .col-span-2 { grid-column: span 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🛡️ WDAD <span>实时监控</span></h1>
+        <div class="update-time" id="updateTime">加载中...</div>
+    </div>
+
+    <div class="main-grid">
+        <div class="card">
+            <div class="card-header"><span class="icon">💰</span><h2>价格 & 涨跌</h2></div>
+            <div class="price-display">
+                <div class="price" id="price">--</div>
+                <div class="change" id="change24h">--</div>
+            </div>
+            <div class="stat-grid" style="margin-top: 16px;">
+                <div class="stat-item">
+                    <div class="label">1h 涨跌</div>
+                    <div class="value" id="change1h">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">4h 涨跌</div>
+                    <div class="value" id="change4h">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">5m 涨跌</div>
+                    <div class="value" id="change5m">--</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">持仓地址</div>
+                    <div class="value" id="holders">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="icon">📊</span><h2>市值 & 流动性</h2></div>
+            <div class="stat-row"><span class="label">市值</span><span class="value" id="marketCap">--</span></div>
+            <div class="stat-row"><span class="label">流动性</span><span class="value" id="liquidity">--</span></div>
+            <div class="stat-row"><span class="label">24h 交易量</span><span class="value" id="volume24h">--</span></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="icon">💸</span><h2>资金流向 (近100笔)</h2></div>
+            <div class="flow-box">
+                <div class="flow-item buy">
+                    <div class="flow-label">📈 买入</div>
+                    <div class="flow-value green" id="buyAmount">-- SOL</div>
+                </div>
+                <div class="flow-divider">→</div>
+                <div class="flow-item sell">
+                    <div class="flow-label">📉 卖出</div>
+                    <div class="flow-value red" id="sellAmount">-- SOL</div>
+                </div>
+            </div>
+            <div class="flow-bar" id="flowBar">
+                <div class="buy" id="buyBar" style="width: 50%"></div>
+                <div class="sell" id="sellBar" style="width: 50%"></div>
+            </div>
+            <div class="flow-net" id="netFlow">净流向: --</div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="icon">🧠</span><h2>市场情绪</h2></div>
+            <div class="sentiment-box">
+                <div class="emoji" id="sentimentEmoji">--</div>
+                <div class="text" id="sentiment">--</div>
+                <div class="detail" id="sentimentDetail">--</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="icon">🐕</span><h2>官方 @whatthedogdoins</h2></div>
+            <div class="x-tweet" id="xTweet">
+                <button onclick="fetchXFeed()" style="background:#58a6ff;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;margin-bottom:10px;">🔄 更新推文数据</button>
+                <div class="x-content" id="xContent">--</div>
+                <div class="x-stats" id="xStats">--</div>
+                <div id="xAnalysis" style="margin-top:12px;padding:10px;background:#0d1117;border-radius:8px;display:none;">
+                    <div style="font-size:13px;color:#8b949e;margin-bottom:6px;">📊 情绪分析</div>
+                    <div id="xSentiment" style="font-size:16px;font-weight:600;">--</div>
+                    <div id="xSentimentDetail" style="font-size:12px;color:#8b949e;margin-top:4px;">--</div>
+                </div>
+            <div id="xTweetsList" class="x-tweets-list"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="icon">🔴</span><h2>大额卖出地址 (纯卖家)</h2></div>
+            <table>
+                <thead><tr><th>地址</th><th>卖出量</th><th>地址</th><th>卖出量</th></tr></thead>
+                <tbody id="topSellers"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const DATA_FILE = 'data/wdad_status.json';
+        
+        async function fetchData() {
+            try {
+                const res = await fetch(DATA_FILE + '?t=' + Date.now());
+                if (!res.ok) throw new Error('File error');
+                const data = await res.json();
+                updateUI(data);
+                fetchXTweet();
+            } catch (e) {
+                document.getElementById('updateTime').textContent = '数据加载失败';
+            }
+        }
+        
+        async function fetchXTweet() {
+            try {
+                const res = await fetch('data/wdad_x_feed.json?t=' + Date.now());
+                if (!res.ok) throw new Error('X feed error');
+                const x = await res.json();
+                const latest = x.latestTweets?.[0] || {};
+                document.getElementById('xContent').textContent = latest.content || '--';
+                document.getElementById('xStats').innerHTML = 
+                    `<span>🕐 ${latest.time || '--'}</span>` +
+                    `<span>👁️ ${latest.views || '--'}</span>` +
+                    `<span>❤️ ${latest.likes || '--'}</span>` +
+                    `<span>🔁 ${latest.reposts || '--'}</span>`;
+                
+                // 缓存推文数据用于情绪分析
+                window._cachedTweets = x.latestTweets || [];
+                
+                // 显示推文列表
+                const listHtml = (x.latestTweets || []).slice(0, 10).map((t, i) => 
+                    `<div class="x-tweet-item">
+                        <div class="content">${i+1}. ${t.content}</div>
+                        <div class="meta">${t.time} · 👁️${t.views} ❤️${t.likes} 🔁${t.reposts}</div>
+                    </div>`
+                ).join('');
+                const listEl = document.getElementById('xTweetsList');
+                if (listEl) listEl.innerHTML = listHtml;
+                
+                // 自动分析情绪
+                const sentiment = analyzeSentiment(window._cachedTweets);
+                document.getElementById('xAnalysis').style.display = 'block';
+                document.getElementById('xSentiment').textContent = sentiment.text;
+                document.getElementById('xSentimentDetail').textContent = sentiment.detail;
+                
+            } catch (e) {
+                document.getElementById('xContent').textContent = 'X数据加载失败';
+            }
+        }
+        
+        function analyzeSentiment(tweets) {
+            // 简单情绪分析
+            const keywords = {
+                positive: ['涨', '突破', '新高', '牛市', '买', '盈利', '赚钱', '收益', '胜利', '好消息', '利好', '暴涨', '疯狂', '飙升', '🚀', '💰', '✅'],
+                negative: ['跌', '跌破', '割肉', '亏损', '熊市', '跑', '砸盘', '恐慌', '危险', '利空', '暴跌', '崩盘', '📉', '🚨', '⚠️'],
+                neutral: ['/defend', '/attack', '转发', '抽签', 'Mint', '白mint', '铸造', '空投', '活动']
+            };
+            
+            let score = 0;
+            let totalEngagement = 0;
+            let details = [];
+            
+            (tweets || []).forEach(t => {
+                const text = (t.content || '').toLowerCase();
+                const engagement = (parseInt(t.likes) || 0) + (parseInt(t.reposts) || 0) * 2 + (parseInt(t.replies) || 0) * 3;
+                totalEngagement += engagement;
+                
+                keywords.positive.forEach(k => { if (text.includes(k.toLowerCase())) score += engagement * 0.1; });
+                keywords.negative.forEach(k => { if (text.includes(k.toLowerCase())) score -= engagement * 0.1; });
+            });
+            
+            if (score > 500) return { text: '极度看多 😱', detail: '官方账号情绪极度乐观，注意风险' };
+            if (score > 100) return { text: '偏多 🟢', detail: '官方账号整体偏积极' };
+            if (score < -500) return { text: '极度恐慌 🚨', detail: '官方账号情绪极度悲观，注意风险' };
+            if (score < -100) return { text: '偏空 📉', detail: '官方账号整体偏谨慎' };
+            return { text: '中性 ⚖️', detail: '官方账号情绪平稳，内容偏功能性' };
+        }
+        
+        async function fetchXFeed() {
+            document.getElementById('xContent').textContent = '正在通过浏览器获取推文...';
+            document.getElementById('xStats').innerHTML = '';
+            document.getElementById('xAnalysis').style.display = 'none';
+            
+            // 尝试通过 Browser Relay 获取
+            try {
+                // 先保存当前推文数据
+                const tweets = window._cachedTweets || [];
+                const sentiment = analyzeSentiment(tweets);
+                
+                document.getElementById('xAnalysis').style.display = 'block';
+                document.getElementById('xSentiment').textContent = sentiment.text;
+                document.getElementById('xSentimentDetail').textContent = sentiment.detail;
+            } catch (e) {
+                document.getElementById('xContent').textContent = '请在Chrome中打开 @whatthedogdoins 主页后点击更新';
+            }
+        }
+
+        function fmt(num, decimals=2) {
+            if (num === null || num === undefined) return '--';
+            return typeof num === 'number' ? num.toFixed(decimals) : num;
+        }
+        
+        function fmtUsd(num) {
+            if (!num) return '--';
+            return '$' + parseFloat(num).toLocaleString(undefined, {maximumFractionDigits: 0});
+        }
+
+        function updateUI(data) {
+            // 价格
+            document.getElementById('price').textContent = '$' + fmt(data.price, 6);
+            const ch24 = data.priceChange24h || 0;
+            document.getElementById('change24h').textContent = (ch24 >= 0 ? '+' : '') + fmt(ch24, 2) + '%';
+            document.getElementById('change24h').className = 'change ' + (ch24 >= 0 ? 'positive' : 'negative');
+            document.getElementById('change1h').textContent = (data.priceChange1h >= 0 ? '+' : '') + fmt(data.priceChange1h, 2) + '%';
+            document.getElementById('change1h').className = 'value ' + (data.priceChange1h >= 0 ? 'positive' : 'negative');
+            document.getElementById('change4h').textContent = (data.priceChange4h >= 0 ? '+' : '') + fmt(data.priceChange4h, 2) + '%';
+            document.getElementById('change4h').className = 'value ' + (data.priceChange4h >= 0 ? 'positive' : 'negative');
+            document.getElementById('change5m').textContent = (data.priceChange5m >= 0 ? '+' : '') + fmt(data.priceChange5m, 2) + '%';
+            document.getElementById('change5m').className = 'value ' + (data.priceChange5m >= 0 ? 'positive' : 'negative');
+            document.getElementById('holders').textContent = (data.holders || 0).toLocaleString();
+            
+            // 市值
+            document.getElementById('marketCap').textContent = fmtUsd(data.marketCap);
+            document.getElementById('liquidity').textContent = fmtUsd(data.liquidity);
+            document.getElementById('volume24h').textContent = fmtUsd(data.volume24h);
+            
+            // 资金流向
+            const buy = data.buyAmount || 0;
+            const sell = data.sellAmount || 0;
+            const net = data.netFlow || 0;
+            document.getElementById('buyAmount').textContent = fmt(buy, 2) + ' SOL';
+            document.getElementById('sellAmount').textContent = fmt(sell, 2) + ' SOL';
+            document.getElementById('netFlow').textContent = '净流向: ' + (net >= 0 ? '+' : '') + fmt(net, 2) + ' SOL';
+            document.getElementById('netFlow').className = 'flow-net ' + (net >= 0 ? 'positive' : 'negative');
+            
+            const total = buy + sell;
+            if (total > 0) {
+                document.getElementById('buyBar').style.width = (buy / total * 100) + '%';
+                document.getElementById('sellBar').style.width = (sell / total * 100) + '%';
+            }
+            
+            // 情绪
+            const sentiment = data.sentiment || '--';
+            document.getElementById('sentiment').textContent = sentiment;
+            document.getElementById('sentimentDetail').textContent = data.sentimentDetail || '';
+            
+            // 提取 emoji
+            const emoji = sentiment.match(/[\U0001F300-\U0001F9FF]/g) || [];
+            document.getElementById('sentimentEmoji').textContent = emoji[0] || '⚖️';
+            
+            // 大额卖出地址 2列布局
+            const sellers = data.topSellers || [];
+            const rows = [];
+            for (let i = 0; i < Math.ceil(sellers.length / 2); i++) {
+                const a = sellers[i * 2] || null;
+                const b = sellers[i * 2 + 1] || null;
+                rows.push(`<tr>
+                    <td class="addr">${a ? a.address + '...' : ''}</td><td class="red">${a ? fmt(a.amount) + ' SOL' : ''}</td>
+                    <td class="addr">${b ? b.address + '...' : ''}</td><td class="red">${b ? fmt(b.amount) + ' SOL' : ''}</td>
+                </tr>`);
+            }
+            document.getElementById('topSellers').innerHTML = rows.join('');
+            
+            document.getElementById('updateTime').textContent = '最后更新: ' + (data.updatedAt || '--');
+        }
+
+        fetchData();
+        setInterval(fetchData, 30000);
+    </script>
+</body>
+</html>
